@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/binding/GameLevelManager.hpp>
 #include <asp/fs.hpp>
 #include <string>
 
@@ -19,8 +20,12 @@ namespace {
         return "kS38,;1,999999999,2,-999999,3,999999999;";
     }
 
-    GJGameLevel* createCrasherLevel(const std::string& mode) {
-        auto* level = GJGameLevel::create();
+    GJGameLevel* createSavedCrasherLevel(const std::string& mode) {
+        auto* glm = GameLevelManager::sharedState();
+        if (!glm) return nullptr;
+
+        // Creates a real level registered in GameLevelManager so it appears in MY LEVELS
+        auto* level = glm->createNewLevel();
         if (!level) return nullptr;
 
         level->m_levelName = TARGET_LEVEL_NAME;
@@ -48,12 +53,12 @@ namespace {
                 }
 
                 auto mode = Mod::get()->getSettingValue<std::string>("fuzz_mode");
-                auto* level = createCrasherLevel(mode);
+                auto* level = createSavedCrasherLevel(mode);
                 if (level) {
-                    log::info("Created '{}' with mode '{}'", level->m_levelName, mode);
+                    log::info("Saved '{}' to MY LEVELS using mode '{}'", level->m_levelName, mode);
                     FLAlertLayer::create(
                         "TeamHaxCrashTester",
-                        "Created crasher level.",
+                        "Added TeamHaxCrashTester to My Levels.",
                         "OK"
                     )->show();
                 }
