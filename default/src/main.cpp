@@ -7,6 +7,7 @@ using namespace geode::prelude;
 
 namespace {
     constexpr const char* TARGET_LEVEL_NAME = "TeamHaxCrashTester";
+    static bool s_shownOnLaunch = false;
 
     std::string buildPayloadString(const std::string& mode) {
         if (mode == "truncated_string") {
@@ -33,52 +34,16 @@ namespace {
 
         return level;
     }
-}
 
-class $modify(CrashTesterMenuLayer, MenuLayer) {
-    bool init() {
-        if (!MenuLayer::init()) return false;
-
-        auto* menu = this->getChildByID("bottom-menu");
-        if (!menu) {
-            menu = CCMenu::create();
-            menu->setID("crash-tester-menu");
-            this->addChild(menu);
-        }
-
-        auto* spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
-        if (!spr) {
-            spr = CCSprite::create("GJ_button_01.png");
-        }
-
-        auto* btn = CCMenuItemSpriteExtra::create(
-            spr,
-            this,
-            menu_selector(CrashTesterMenuLayer::onOpenCrasherPrompt)
-        );
-        btn->setID("teamhax-crasher-btn");
-
-        if (menu->getChildByID("bottom-menu")) {
-            menu->addChild(btn);
-            menu->updateLayout();
-        } else {
-            btn->setPosition({ 0.f, 0.f });
-            menu->setPosition({ 90.f, 90.f });
-            menu->addChild(btn);
-        }
-
-        return true;
-    }
-
-    void onOpenCrasherPrompt(CCObject*) {
+    void showStartupCrasherUI() {
         geode::createQuickPopup(
             "TeamHaxCrashTester",
             "Create a crasher level?",
             "No",
             "Yes",
-            [this](auto*, bool btn2) {
-                if (!btn2) {
-                    log::info("Cancelled crasher level creation.");
+            [](auto*, bool isYes) {
+                if (!isYes) {
+                    log::info("Startup prompt dismissed (No).");
                     return;
                 }
 
@@ -87,12 +52,27 @@ class $modify(CrashTesterMenuLayer, MenuLayer) {
                 if (level) {
                     log::info("Created '{}' with mode '{}'", level->m_levelName, mode);
                     FLAlertLayer::create(
-                        "Created",
-                        "Created TeamHaxCrashTester level.",
+                        "TeamHaxCrashTester",
+                        "Created crasher level.",
                         "OK"
                     )->show();
                 }
             }
         );
+    }
+}
+
+class $modify(StartupCrashTesterMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+
+        if (!s_shownOnLaunch) {
+            s_shownOnLaunch = true;
+            geode::queueInMainThread([] {
+                showStartupCrasherUI();
+            });
+        }
+
+        return true;
     }
 };
