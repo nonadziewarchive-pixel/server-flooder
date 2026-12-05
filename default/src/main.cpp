@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/GameLevelManager.hpp>
 #include <Geode/binding/GJGameLevel.hpp>
+#include <Geode/binding/LocalLevelManager.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <deque>
 #include <random>
@@ -11,7 +12,7 @@ using namespace geode::prelude;
 namespace {
 
 constexpr float kEnqueueIntervalSeconds = 0.2f;
-constexpr float kUploadStepCooldownSeconds = 0.35f;
+constexpr float kUploadStepCooldownSeconds = 1.0f;
 constexpr float kPollTickSeconds = 0.05f;
 constexpr size_t kLevelNameLength = 18;
 
@@ -49,6 +50,19 @@ GJGameLevel* createSingleSpikeLevel() {
     level->m_levelName = makeRandom18LetterName();
     level->m_levelString = makeSingleSpikeLevelString();
     level->m_isVerified = true;
+    level->m_levelVersion = 1;
+    level->m_gameVersion = 22;
+
+    // Ensure local level storage knows about the created level before uploadLevel
+    if (auto* llm = LocalLevelManager::sharedState()) {
+        if (!llm->m_localLevels) {
+            llm->m_localLevels = CCArray::create();
+        }
+        if (!llm->m_localLevels->containsObject(level)) {
+            llm->m_localLevels->insertObject(level, 0);
+        }
+    }
+
     return level;
 }
 
@@ -120,11 +134,11 @@ public:
         }
 
         nextLevel->m_isVerified = true;
+        log::info("Calling uploadLevel for '{}' (verified={})", nextLevel->m_levelName, nextLevel->m_isVerified);
         glm->uploadLevel(nextLevel);
 
         m_busy = true;
         m_cooldown = kUploadStepCooldownSeconds;
-        log::info("Uploaded '{}' (queued left: {})", nextLevel->m_levelName, m_queue.size());
     }
 
 private:
