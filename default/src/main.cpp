@@ -11,8 +11,8 @@ using namespace geode::prelude;
 
 namespace {
 
-constexpr float kEnqueueIntervalSeconds = 0.2f;
-constexpr float kUploadStepCooldownSeconds = 1.0f;
+constexpr float kEnqueueIntervalSeconds = 1.5f;
+constexpr float kUploadStepCooldownSeconds = 1.5f;
 constexpr float kPollTickSeconds = 0.05f;
 constexpr size_t kLevelNameLength = 18;
 
@@ -30,8 +30,9 @@ std::string makeRandom18LetterName() {
     return name;
 }
 
+// Standard header + single spike object (object ID 8 at x=300, y=15)
 std::string makeSingleSpikeLevelString() {
-    return "kS38,1;1,8,2,300,3,15;";
+    return "kA2,0,kA3,0,kA4,0,kA6,0,kA7,0,kA13,0,kA14,0,kA15,0,kA16,0,kA17,0,kA18,0,kS38,1,kA19,0,kA20,0,kA21,0,kA22,0,kA23,0,kA24,0,kA25,0,kA26,0,kA27,0,kA28,0,kA29,0,kA30,0,kA31,0,kA32,0,kA33,0,kA34,0,kA35,0,kA36,0,kA37,0,kA38,0,kA39,0,kA40,0,kA41,0,kA42,0,kA43,0,kA44,0,kA45,0,kA46,0,kA47,0,kA48,0,kA49,0,kA50,0;1,8,2,300,3,15;";
 }
 
 GJGameLevel* createSingleSpikeLevel() {
@@ -52,8 +53,12 @@ GJGameLevel* createSingleSpikeLevel() {
     level->m_isVerified = true;
     level->m_levelVersion = 1;
     level->m_gameVersion = 22;
+    level->m_binaryVersion = 45;
+    level->m_audioTrack = 0;
+    level->m_songID = 0;
+    level->m_objects = 1;
+    level->m_levelLength = 1;
 
-    // Ensure local level storage knows about the created level before uploadLevel
     if (auto* llm = LocalLevelManager::sharedState()) {
         if (!llm->m_localLevels) {
             llm->m_localLevels = CCArray::create();
@@ -134,7 +139,7 @@ public:
         }
 
         nextLevel->m_isVerified = true;
-        log::info("Calling uploadLevel for '{}' (verified={})", nextLevel->m_levelName, nextLevel->m_isVerified);
+        log::info("Uploading '{}' (objs={}, verified={})", nextLevel->m_levelName, nextLevel->m_objects.value(), nextLevel->m_isVerified);
         glm->uploadLevel(nextLevel);
 
         m_busy = true;
