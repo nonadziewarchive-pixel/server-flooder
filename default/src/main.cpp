@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/CreatorLayer.hpp>
 #include <Geode/binding/GameLevelManager.hpp>
 #include <asp/fs.hpp>
 #include <string>
@@ -24,13 +25,12 @@ namespace {
         auto* glm = GameLevelManager::sharedState();
         if (!glm) return nullptr;
 
-        // Creates a real level registered in GameLevelManager so it appears in MY LEVELS
         auto* level = glm->createNewLevel();
         if (!level) return nullptr;
 
         level->m_levelName = TARGET_LEVEL_NAME;
         level->m_levelString = buildPayloadString(mode);
-        level->m_levelDesc = "TeamHaxCrashTester payload";
+        level->m_levelDesc = "TeamHaxCrashTester creator test";
         level->m_audioTrack = 0;
         level->m_levelLength = 0;
 
@@ -55,10 +55,10 @@ namespace {
                 auto mode = Mod::get()->getSettingValue<std::string>("fuzz_mode");
                 auto* level = createSavedCrasherLevel(mode);
                 if (level) {
-                    log::info("Saved '{}' to MY LEVELS using mode '{}'", level->m_levelName, mode);
+                    log::info("Created '{}' in MY LEVELS using mode '{}'", level->m_levelName, mode);
                     FLAlertLayer::create(
                         "TeamHaxCrashTester",
-                        "Added TeamHaxCrashTester to My Levels.",
+                        "Created TeamHaxCrashTester in My Levels.",
                         "OK"
                     )->show();
                 }
@@ -77,6 +77,17 @@ class $modify(StartupCrashTesterMenuLayer, MenuLayer) {
                 showStartupCrasherUI();
             });
         }
+
+        return true;
+    }
+};
+
+class $modify(CrashTesterCreatorLayer, CreatorLayer) {
+    bool init() {
+        if (!CreatorLayer::init()) return false;
+
+        auto mode = Mod::get()->getSettingValue<std::string>("fuzz_mode");
+        log::info("CreatorLayer initialized with payload mode '{}'", mode);
 
         return true;
     }
