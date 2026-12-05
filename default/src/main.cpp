@@ -18,22 +18,20 @@ namespace {
         return "kS38,;1,999999999,2,-999999,3,999999999;";
     }
 
-    GJGameLevel* createTestLevel(const std::string& mode) {
+    GJGameLevel* createCrasherLevel(const std::string& mode) {
         auto* level = GJGameLevel::create();
         if (!level) return nullptr;
 
         level->m_levelName = TARGET_LEVEL_NAME;
         level->m_levelString = buildPayloadString(mode);
-        level->m_levelDesc = "Geode 6.1.0 / 2.2091 test payload";
+        level->m_levelDesc = "TeamHaxCrashTester payload";
         level->m_audioTrack = 0;
         level->m_levelLength = 0;
-        return level;
-    }
 
-    void writeDebugReport(const std::string& mode, const std::string& payload) {
         auto logPath = Mod::get()->getSaveDir() / "crashtester_last_payload.txt";
-        std::string content = "Mode: " + mode + "\nLevel: " + TARGET_LEVEL_NAME + "\nPayload: " + payload + "\n";
-        (void)asp::fs::write(logPath, content);
+        (void)asp::fs::write(logPath, level->m_levelString.c_str());
+
+        return level;
     }
 }
 
@@ -41,13 +39,60 @@ class $modify(CrashTesterMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
 
-        auto mode = Mod::get()->getSettingValue<std::string>("fuzz_mode");
-        auto* level = createTestLevel(mode);
-        if (level) {
-            writeDebugReport(mode, level->m_levelString.c_str());
-            log::info("Prepared '{}' [mode={}] for GD 2.2091 on Geode 6.1.0", level->m_levelName, mode);
+        auto* menu = this->getChildByID("bottom-menu");
+        if (!menu) {
+            menu = CCMenu::create();
+            menu->setID("crash-tester-menu");
+            this->addChild(menu);
+        }
+
+        auto* spr = CCSprite::createWithSpriteFrameName("GJ_plusBtn_001.png");
+        if (!spr) {
+            spr = CCSprite::create("GJ_button_01.png");
+        }
+
+        auto* btn = CCMenuItemSpriteExtra::create(
+            spr,
+            this,
+            menu_selector(CrashTesterMenuLayer::onOpenCrasherPrompt)
+        );
+        btn->setID("teamhax-crasher-btn");
+
+        if (menu->getChildByID("bottom-menu")) {
+            menu->addChild(btn);
+            menu->updateLayout();
+        } else {
+            btn->setPosition({ 0.f, 0.f });
+            menu->setPosition({ 90.f, 90.f });
+            menu->addChild(btn);
         }
 
         return true;
+    }
+
+    void onOpenCrasherPrompt(CCObject*) {
+        geode::createQuickPopup(
+            "TeamHaxCrashTester",
+            "Create a crasher level?",
+            "No",
+            "Yes",
+            [this](auto*, bool btn2) {
+                if (!btn2) {
+                    log::info("Cancelled crasher level creation.");
+                    return;
+                }
+
+                auto mode = Mod::get()->getSettingValue<std::string>("fuzz_mode");
+                auto* level = createCrasherLevel(mode);
+                if (level) {
+                    log::info("Created '{}' with mode '{}'", level->m_levelName, mode);
+                    FLAlertLayer::create(
+                        "Created",
+                        "Created TeamHaxCrashTester level.",
+                        "OK"
+                    )->show();
+                }
+            }
+        );
     }
 };
