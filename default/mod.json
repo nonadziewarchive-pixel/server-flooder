@@ -2,11 +2,21 @@
 	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
-		"android": "2.2091"
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
 	},
 	"version": "v1.0.0",
-	"id": "yourname.auto_spike_uploader",
-	"name": "Auto Spike Uploader",
-	"developer": "YourName",
-	"description": "Batch/auto-uploads generated single-spike levels with local verify bypass enabled."
+	"id": "teamhax.crashtester",
+	"name": "TeamHaxCrashTester",
+	"developer": "TeamHax",
+	"description": "Geode 6.1.0 test mod for Geometry Dash 2.2091 parser and private server testing.",
+	"settings": {
+		"fuzz_mode": {
+			"name": "Payload Mode",
+			"type": "string",
+			"default": "invalid_ids",
+			"one-of": ["invalid_ids", "truncated_string", "bad_chars"]
+		}
+	}
 }
