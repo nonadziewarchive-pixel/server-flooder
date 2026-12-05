@@ -1,17 +1,75 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/GameLevelManager.hpp>
 #include <Geode/binding/GJGameLevel.hpp>
+#include <Geode/modify/MenuLayer.hpp>
 #include <deque>
+#include <random>
+#include <string>
 
 using namespace geode::prelude;
 
 namespace {
+
+constexpr float kEnqueueIntervalSeconds = 0.2f;
+constexpr float kUploadStepCooldownSeconds = 0.35f;
+constexpr float kPollTickSeconds = 0.05f;
+constexpr size_t kLevelNameLength = 18;
+
+std::string makeRandom18LetterName() {
+    static constexpr char kLetters[] =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    static thread_local std::mt19937 rng{std::random_device{}()};
+    std::uniform_int_distribution<size_t> dist(0, sizeof(kLetters) - 2);
+
+    std::string name;
+    name.reserve(kLevelNameLength);
+    for (size_t i = 0; i < kLevelNameLength; ++i) {
+        name.push_back(kLetters[dist(rng)]);
+    }
+    return name;
+}
+
+std::string makeSingleSpikeLevelString() {
+    return "kS38,1;1,8,2,300,3,15;";
+}
+
+GJGameLevel* createSingleSpikeLevel() {
+    auto* glm = GameLevelManager::sharedState();
+    if (!glm) {
+        log::warn("GameLevelManager is null");
+        return nullptr;
+    }
+
+    GJGameLevel* level = glm->createNewLevel();
+    if (!level) {
+        log::warn("Failed to create GJGameLevel");
+        return nullptr;
+    }
+
+    level->m_levelName = makeRandom18LetterName();
+    level->m_levelString = makeSingleSpikeLevelString();
+    level->m_isVerified = true;
+    return level;
+}
 
 class BatchUploadQueue {
 public:
     static BatchUploadQueue& get() {
         static BatchUploadQueue instance;
         return instance;
+    }
+
+    void setEnabled(bool enabled) {
+        m_enabled = enabled;
+        m_spawnTimer = 0.0f;
+        if (!enabled) {
+            m_busy = false;
+            m_cooldown = 0.0f;
+        }
+    }
+
+    bool isEnabled() const {
+        return m_enabled;
     }
 
     void enqueue(GJGameLevel* level) {
@@ -31,6 +89,16 @@ public:
     }
 
     void update(float dt) {
+        if (m_enabled) {
+            m_spawnTimer += dt;
+            if (m_spawnTimer >= kEnqueueIntervalSeconds) {
+                m_spawnTimer -= kEnqueueIntervalSeconds;
+                if (auto* level = createSingleSpikeLevel()) {
+                    enqueue(level);
+                }
+            }
+        }
+
         if (m_busy) {
             m_cooldown -= dt;
             if (m_cooldown <= 0.0f) {
@@ -51,21 +119,73 @@ public:
             return;
         }
 
-        // Verify Hack: mark level as verified locally without playtesting
         nextLevel->m_isVerified = true;
-
-        // Dispatch upload request through GameLevelManager
         glm->uploadLevel(nextLevel);
 
         m_busy = true;
-        m_cooldown = 0.5f;
-        log::info("Dispatched batch upload for '{}'", nextLevel->m_levelName);
+        m_cooldown = kUploadStepCooldownSeconds;
+        log::info("Uploaded '{}' (queued left: {})", nextLevel->m_levelName, m_queue.size());
     }
 
 private:
     std::deque<GJGameLevel*> m_queue;
+    bool m_enabled = false;
     bool m_busy = false;
+    float m_spawnTimer = 0.0f;
     float m_cooldown = 0.0f;
 };
 
 } // namespace
+
+class $modify(SpikeBatchMenuLayer, MenuLayer) {
+    struct Fields {
+        CCMenuItemToggler* m_toggle = nullptr;
+    };
+
+    bool init() {
+        if (!MenuLayer::init()) {
+            return false;
+        }
+
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+
+        auto* menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        menu->setID("spike-batch-menu"_spr);
+        this->addChild(menu, 10);
+
+        auto* offSpr = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto* onSpr = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+
+        auto* toggler = CCMenuItemToggler::create(
+            offSpr,
+            onSpr,
+            this,
+            menu_selector(SpikeBatchMenuLayer::onToggle)
+        );
+        toggler->setPosition({winSize.width - 40.f, winSize.height - 40.f});
+        toggler->toggle(BatchUploadQueue::get().isEnabled());
+        toggler->setID("spike-batch-toggle"_spr);
+
+        menu->addChild(toggler);
+        m_fields->m_toggle = toggler;
+
+        this->schedule(schedule_selector(SpikeBatchMenuLayer::onTick), kPollTickSeconds);
+        return true;
+    }
+
+    void onToggle(CCObject* sender) {
+        auto* toggler = static_cast<CCMenuItemToggler*>(sender);
+        bool nextState = !toggler->isToggled();
+        BatchUploadQueue::get().setEnabled(nextState);
+
+        Notification::create(
+            nextState ? "Spike Batch: ON" : "Spike Batch: OFF",
+            NotificationIcon::Info
+        )->show();
+    }
+
+    void onTick(float dt) {
+        BatchUploadQueue::get().update(dt);
+    }
+};
