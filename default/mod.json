@@ -1,17 +1,12 @@
 {
-	"geode": "{{ geode }}",
+	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
-		"android": "2.2091",
-		"mac": "2.2091",
-		"ios": "2.2091"
+		"android": "2.2091"
 	},
-	"id": "{{ id }}",
-	"name": "{{ name }}",
-	"version": "{{ version }}",
-	"developer": "{{ developer }}",
-	"description": "{{ description }}",
-	"dependencies": {
-		"geode.node-ids": ">=v1.23.3"
-	}
+	"version": "v1.0.0",
+	"id": "yourname.auto_spike_uploader",
+	"name": "Auto Spike Uploader",
+	"developer": "YourName",
+	"description": "Batch/auto-uploads generated single-spike levels with local verify bypass enabled."
 }
